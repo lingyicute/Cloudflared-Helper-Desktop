@@ -263,6 +263,15 @@ class UIRegressions(unittest.TestCase):
         self.assertEqual(page.config.get('active_version'), 'latest-installed')
 
 
+    def test_toasts_display_literal_text(self):
+        message = 'NAS & <b>backup</b>'
+        for show in (MainWindow.toast, TunnelDialog._toast, LogWindow._toast):
+            with self.subTest(show=show.__qualname__):
+                show(self.win, message)
+                toast = self.win.toasts.add_toast.call_args.args[0]
+                self.assertFalse(toast.get_use_markup())
+                self.assertEqual(toast.get_title(), message)
+
     def test_failure_toast_names_the_real_reason(self):
         win = Mock()
         win._closing = False
@@ -271,7 +280,9 @@ class UIRegressions(unittest.TestCase):
         proc.last_error = ('2026-01-01T00:00:00Z ERR Error on Websocket listener error="failed to start '
                            'forwarding server: listen tcp 127.0.0.1:21128: bind: address already in use"')
         MainWindow._on_state_changed(win, None, 'abc', 'error')
-        self.assertIn('address already in use', win.toasts.add_toast.call_args.args[0].get_title())
+        toast = win.toasts.add_toast.call_args.args[0]
+        self.assertFalse(toast.get_use_markup())
+        self.assertIn('address already in use', toast.get_title())
 
 
     def test_save_failure_is_reported_instead_of_claiming_saved(self):

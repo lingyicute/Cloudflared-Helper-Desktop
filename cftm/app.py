@@ -393,7 +393,7 @@ class MainWindow(Adw.ApplicationWindow):
         name = proc.config.display_name
         if state == STATE_ERROR:
             detail = summarize_error(proc.last_error or "") or "请查看日志了解详情"
-            toast = Adw.Toast.new(f"{name} 连接失败：{detail[:80]}")
+            toast = Adw.Toast(title=f"{name} 连接失败：{detail[:80]}", use_markup=False)
             toast.set_button_label("日志")
             toast.set_action_name("win.tunnel-logs")
             toast.set_action_target_value(GLib.Variant.new_string(tunnel_id))
@@ -404,7 +404,7 @@ class MainWindow(Adw.ApplicationWindow):
 
     # ------------------------------------------------------------ 隧道操作
     def toast(self, message: str) -> None:
-        self.toasts.add_toast(Adw.Toast.new(message))
+        self.toasts.add_toast(Adw.Toast(title=message, use_markup=False))
 
     def _on_config_save_error(self, reason: str) -> None:
         """配置写不进磁盘（目录只读、磁盘已满等）时提示一声，否则改动会在重启后悄悄丢失。"""

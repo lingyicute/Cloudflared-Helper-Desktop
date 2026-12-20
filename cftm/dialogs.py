@@ -214,7 +214,7 @@ class TunnelDialog(Adw.Window):
         self.port_hint.set_visible(int(self.port_row.get_value()) < 1024)
 
     def _toast(self, message: str) -> None:
-        self.toasts.add_toast(Adw.Toast.new(message))
+        self.toasts.add_toast(Adw.Toast(title=message, use_markup=False))
 
     def _on_save_clicked(self, *_args) -> None:
         # 与 build_argv / start_tunnel 共用同一套校验；粘贴的 URL 会自动剥掉协议和路径
@@ -375,7 +375,7 @@ class LogWindow(Adw.Window):
         self.buffer.delete(self.buffer.get_start_iter(), cut)
 
     def _toast(self, message: str) -> None:
-        self.toasts.add_toast(Adw.Toast.new(message))
+        self.toasts.add_toast(Adw.Toast(title=message, use_markup=False))
 
     def _copy_all(self, *_args) -> None:
         self._cancel_flush()
