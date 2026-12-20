@@ -43,6 +43,16 @@ class ConfigTests(unittest.TestCase):
         backups = list(self.path.parent.glob('config.json.corrupt-*'))
         self.assertEqual([b.read_text() for b in backups], [raw])
 
+    def test_config_path_is_a_directory(self):
+        self.path.mkdir()
+        child = self.path / 'keep'
+        child.write_text('original')
+        cfg = Config(self.path)
+        self.assertTrue(self.path.is_dir())
+        self.assertFalse(cfg.save())
+        self.assertEqual(child.read_text(), 'original')
+        self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+
     def test_failed_backup_blocks_saves_until_reload(self):
         raw = '{"active_version": "system"}'
         self.path.write_text(raw)

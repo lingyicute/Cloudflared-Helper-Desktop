@@ -123,6 +123,9 @@ class Config:
             # JSONDecodeError，漏接会让应用启动即崩溃。
             print(f"[config] 读取配置失败，使用默认值: {exc}")
             self._set_aside(str(exc))
+        except IsADirectoryError as exc:
+            # 同名目录不是损坏的配置文件，不能把整个目录改名移走。
+            print(f"[config] 读取配置失败，使用默认值: {exc}")
         except OSError as exc:
             # 文件在、但读不了（比如曾用 sudo 运行，属主成了 root）：同样先改名保留。
             # 所在目录可写的话，下一次 save() 的原子替换照样会把它整个覆盖掉。
