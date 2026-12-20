@@ -418,7 +418,10 @@ class MainWindow(Adw.ApplicationWindow):
 
     def start_tunnel(self, tunnel_id: str) -> bool:
         proc = self.manager.get(tunnel_id)
-        if proc is None or proc.is_active():
+        return proc is not None and self._start_process(proc)
+
+    def _start_process(self, proc: TunnelProcess, binary: Optional[str] = None) -> bool:
+        if proc.is_active():
             return False
         # 对话框里拦过了，但手改 config.json 可能留下无效 hostname：这里用与 build_argv
         # 相同的校验函数兜底，否则 cloudflared 的报错信息会很迷惑。
@@ -427,7 +430,8 @@ class MainWindow(Adw.ApplicationWindow):
         except ValueError as exc:
             self.toast(f"「{proc.config.display_name}」的隧道主机名无效：{exc}，请先编辑修正")
             return False
-        binary = self.current_binary()
+        if binary is None:
+            binary = self.current_binary()
         if not binary:
             self.toast("未找到 cloudflared，请先在“版本管理”中安装")
             self.stack.set_visible_child_name("versions")
@@ -447,9 +451,9 @@ class MainWindow(Adw.ApplicationWindow):
     def start_all(self) -> None:
         if not self.manager.procs:
             return
-        # 二进制缺失时只提示一次就返回：否则循环里每个 start_tunnel 都会重复
-        # 弹“未找到 cloudflared”并跳页，N 条隧道就弹 N 次。
-        if not self.current_binary():
+        # 同一批只扫描一次版本目录，端口冲突仍按启动顺序逐条检查。
+        binary = self.current_binary()
+        if not binary:
             self.toast("未找到 cloudflared，请先在“版本管理”中安装")
             self.stack.set_visible_child_name("versions")
             return
@@ -458,7 +462,7 @@ class MainWindow(Adw.ApplicationWindow):
         for proc in self.manager.procs:
             if proc.is_active():
                 already += 1
-            elif self.start_tunnel(proc.config.id):
+            elif self._start_process(proc, binary):
                 started += 1
         if started == 0:
             if already == len(self.manager.procs):
@@ -474,13 +478,16 @@ class MainWindow(Adw.ApplicationWindow):
         if self._closing:
             return False
         targets = [p for p in self.manager.procs if p.config.autostart and not p.is_active()]
-        if not targets or not self.current_binary():
+        if not targets:
             return False
-        # start_tunnel 可能被端口冲突挡下来，按实际启动数汇报
+        binary = self.current_binary()
+        if not binary:
+            return False
+        # _start_process 可能被端口冲突挡下来，按实际启动数汇报
         started = 0
         for proc in targets:
             try:
-                if self.start_tunnel(proc.config.id):
+                if self._start_process(proc, binary):
                     started += 1
             except Exception:
                 # 单个隧道启动失败不应影响其他

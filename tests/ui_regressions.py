@@ -36,6 +36,32 @@ class UIRegressions(unittest.TestCase):
         self.win.config = Config(Path(self.tmp.name) / 'config.json')
         self.win.bm = BinaryManager(Path(self.tmp.name) / 'versions')
 
+    def test_batch_start_resolves_binary_once_and_checks_each_port(self):
+        class Window:
+            start_tunnel = MainWindow.start_tunnel
+            _start_process = MainWindow._start_process
+
+        for start in (MainWindow.start_all, MainWindow._autostart):
+            with self.subTest(start=start.__name__):
+                win = Window()
+                win._closing = False
+                win.toast = Mock()
+                win.current_binary = Mock(return_value='/bin/cloudflared')
+                win.manager = Mock()
+                procs = [Mock(config=TunnelConfig(hostname='x.example.com', autostart=True,
+                                                  port=port)) for port in (8001, 8001, 8002)]
+                for proc in procs:
+                    proc.is_active.return_value = False
+                win.manager.procs = procs
+                win.manager.port_conflict.side_effect = [None, procs[0], None]
+                start(win)
+                win.current_binary.assert_called_once_with()
+                win.manager.get.assert_not_called()
+                self.assertEqual(win.manager.port_conflict.call_count, 3)
+                procs[0].start.assert_called_once_with('/bin/cloudflared')
+                procs[1].start.assert_not_called()
+                procs[2].start.assert_called_once_with('/bin/cloudflared')
+
     def test_tunnel_names_are_literal_text(self):
         name = 'NAS & <b>not bold</b>'
         row = TunnelRow(TunnelProcess(TunnelConfig(name=name, hostname='x.example.com')), self.win)
