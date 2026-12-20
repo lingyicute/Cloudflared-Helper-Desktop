@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import stat
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -64,6 +65,18 @@ class ConfigTests(unittest.TestCase):
         with patch('cftm.config.open', side_effect=denied, create=True), \
              patch.object(Path, 'exists', side_effect=denied):
             self.assertEqual(Config(self.path).get('tunnels'), [])
+
+    def test_oversized_integer_is_set_aside_not_fatal(self):
+        limit = getattr(sys, 'get_int_max_str_digits', lambda: 0)()
+        if not limit:
+            self.skipTest('当前 Python 不限制整数位数')
+        raw = '{"window":{"width":' + '9' * (limit + 1) + '}}'
+        self.path.write_text(raw)
+        cfg = Config(self.path)
+        self.assertEqual(cfg.get('window')['width'], 980)
+        self.assertTrue(cfg.save())
+        backups = list(self.path.parent.glob('config.json.corrupt-*'))
+        self.assertEqual([b.read_text() for b in backups], [raw])
 
     def test_deeply_nested_config_is_set_aside_not_fatal(self):
         raw = b'[' * 100000
