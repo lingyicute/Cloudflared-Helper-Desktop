@@ -69,6 +69,15 @@ class UIRegressions(unittest.TestCase):
         text = window.buffer.get_text(*window.buffer.get_bounds(), False)
         self.assertIn('line 6499', text)
         self.assertNotIn('line 0\n', text)
+        # 第二批超过裁剪余量，末尾换行产生的空行不应挤掉一条真实日志。
+        end = 6500 + window.TRIM_SLACK + 1
+        for n in range(6500, end):
+            window._queue_append(f'line {n}')
+        window._cancel_flush()
+        window._flush_pending()
+        text = window.buffer.get_text(*window.buffer.get_bounds(), False)
+        self.assertEqual(len(text.splitlines()), window.MAX_LINES)
+        self.assertEqual(text.splitlines(), [f'line {n}' for n in range(end - window.MAX_LINES, end)])
         window._on_close()
 
     def test_log_updates_are_batched_and_clear_discards_pending(self):

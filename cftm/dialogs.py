@@ -367,7 +367,8 @@ class LogWindow(Adw.Window):
         这个异常发生在 ``log-line`` 信号回调里，不会让程序崩溃，但截断从此永远失败：
         之后每来一行都打印一条 traceback，缓冲区无上限增长 —— 正是这段代码想避免的事。
         """
-        cut_line = self.buffer.get_line_count() - keep_lines
+        # 每批日志都以换行结束，GTK 还会计入末尾的空行。
+        cut_line = self.buffer.get_line_count() - 1 - keep_lines
         if cut_line <= 0:
             return
         found = self.buffer.get_iter_at_line(cut_line)
