@@ -143,6 +143,22 @@ class TunnelTests(unittest.TestCase):
         for proc in manager.procs:
             self.assertIs(manager.get(proc.config.id), proc)
 
+    def test_active_count_is_current_during_notifications_and_removal(self):
+        first, second = self.proc(), self.proc()
+        counts = []
+        self.manager.connect('state-changed', lambda mgr, *_: counts.append(mgr.active_count))
+        first._set_state(STATE_STARTING)
+        first._set_state(STATE_RUNNING)
+        second._set_state(STATE_STARTING)
+        second._set_state(STATE_ERROR)
+        second.emit('state-changed', STATE_ERROR)
+        self.assertEqual(counts, [1, 1, 2, 1, 1])
+        self.manager.remove(first.config.id)
+        self.assertEqual(self.manager.active_count, 0)
+        first._set_state(STATE_STOPPED)
+        self.assertEqual(self.manager.active_count, 0)
+        self.assertFalse(self.manager._retiring)
+
     def test_reused_id_only_forwards_the_current_process(self):
         old = self.proc()
         tid = old.config.id

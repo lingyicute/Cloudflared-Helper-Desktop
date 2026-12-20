@@ -571,6 +571,7 @@ class TunnelManager(GObject.Object):
         self.procs: list[TunnelProcess] = []
         # 列表保留显示顺序，按 ID 查找和状态转发不必逐行扫描。
         self._by_id: dict[str, TunnelProcess] = {}
+        self._active: set[TunnelProcess] = set()
         # 从 UI 删除不等于子进程已经退出；退出前仍需跟踪以便冲突检测和 shutdown 强杀。
         self._retiring: set[TunnelProcess] = set()
         raw_tunnels = config.get("tunnels", []) or []
@@ -597,6 +598,11 @@ class TunnelManager(GObject.Object):
                 self._retiring.discard(proc)
             return
         if self.get(proc.config.id) is proc:
+            # 先更新计数再通知窗口；正在连接和已连接算同一条，重复报错也不重复扣减。
+            if proc.is_active():
+                self._active.add(proc)
+            else:
+                self._active.discard(proc)
             self.emit("state-changed", proc.config.id, state)
 
     def _ensure_unique_id(self, cfg: TunnelConfig) -> None:
@@ -639,6 +645,7 @@ class TunnelManager(GObject.Object):
             return
         self.procs.remove(proc)
         del self._by_id[tunnel_id]
+        self._active.discard(proc)
         if proc.is_active():
             self._retiring.add(proc)
         proc.stop()
@@ -681,6 +688,10 @@ class TunnelManager(GObject.Object):
         return self.add(cfg)
 
     # ------------------------------------------------------------ 批量
+    @property
+    def active_count(self) -> int:
+        return len(self._active)
+
     def active(self) -> list[TunnelProcess]:
         return [p for p in self.procs if p.is_active()]
 

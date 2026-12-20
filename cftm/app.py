@@ -377,7 +377,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._update_summary()
 
     def _update_summary(self) -> None:
-        running = len(self.manager.active())
+        running = self.manager.active_count
         total = len(self.manager.procs)
         self.summary.set_label(f"{running} / {total} 个隧道运行中" if total else "隧道")
 
@@ -681,7 +681,7 @@ class MainWindow(Adw.ApplicationWindow):
             pass
 
     def _on_close_request(self, *_args) -> bool:
-        running = len(self.manager.active())
+        running = self.manager.active_count
         if running == 0 or self._force_close:
             self.quick_tunnel.close_dialog()
             for _dlg in (self._quit_dialog, self._delete_dialog,
