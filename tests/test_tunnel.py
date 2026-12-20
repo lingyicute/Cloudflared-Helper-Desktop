@@ -325,7 +325,10 @@ class TunnelTests(unittest.TestCase):
         child = Mock()
         proc._proc, proc.state = child, STATE_RUNNING
         try:
-            with patch('cftm.tunnel.GLib.timeout_add_seconds') as timer:
+            with (
+                patch('cftm.tunnel.GLib.timeout_add_seconds', return_value=42) as timer,
+                patch('cftm.tunnel.GLib.source_remove') as remove,
+            ):
                 proc.stop()
                 proc.stop()
                 proc.stop(force=True)
@@ -333,6 +336,7 @@ class TunnelTests(unittest.TestCase):
             child.send_signal.assert_called_once()
             child.force_exit.assert_called_once()
             timer.assert_called_once()
+            remove.assert_called_once_with(42)
         finally:
             proc._proc, proc.state, proc._stopping = None, STATE_STOPPED, False
 
