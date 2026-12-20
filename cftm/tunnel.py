@@ -569,6 +569,8 @@ class TunnelManager(GObject.Object):
         super().__init__()
         self.config = config
         self.procs: list[TunnelProcess] = []
+        # 列表保留显示顺序，按 ID 查找和状态转发不必逐行扫描。
+        self._by_id: dict[str, TunnelProcess] = {}
         # 从 UI 删除不等于子进程已经退出；退出前仍需跟踪以便冲突检测和 shutdown 强杀。
         self._retiring: set[TunnelProcess] = set()
         raw_tunnels = config.get("tunnels", []) or []
@@ -576,19 +578,17 @@ class TunnelManager(GObject.Object):
         # 否则遍历 dict 的 key（字符串）会让 from_dict 崩溃、应用无窗口。
         if not isinstance(raw_tunnels, list):
             raw_tunnels = []
-        # 批量加载时增量记录已用 ID，避免每读一条都重新扫描之前的隧道。
-        taken: set[str] = set()
         for item in raw_tunnels:
             if not isinstance(item, dict):
                 continue
-            self._wrap(TunnelConfig.from_dict(item), taken)
+            self._wrap(TunnelConfig.from_dict(item))
 
-    def _wrap(self, cfg: TunnelConfig, taken: set[str]) -> TunnelProcess:
-        self._ensure_unique_id(cfg, taken)
-        taken.add(cfg.id)
+    def _wrap(self, cfg: TunnelConfig) -> TunnelProcess:
+        self._ensure_unique_id(cfg)
         proc = TunnelProcess(cfg)
         proc.connect("state-changed", self._on_process_state)
         self.procs.append(proc)
+        self._by_id[cfg.id] = proc
         return proc
 
     def _on_process_state(self, proc: TunnelProcess, state: str) -> None:
@@ -596,17 +596,17 @@ class TunnelManager(GObject.Object):
             if not proc.is_active():
                 self._retiring.discard(proc)
             return
-        if proc in self.procs:
+        if self.get(proc.config.id) is proc:
             self.emit("state-changed", proc.config.id, state)
 
-    @staticmethod
-    def _ensure_unique_id(cfg: TunnelConfig, taken: set[str]) -> None:
+    def _ensure_unique_id(self, cfg: TunnelConfig) -> None:
         """保证 id 是非空且唯一的字符串。
 
         手工编辑（或从别处拷贝）config.json 时很容易出现 id 缺失 / 为 null / 两条重复，
         那会让 get() 永远只命中第一条——在 UI 上删除/编辑其中一行，实际操作的是另一条。
         """
-        while not _valid_tunnel_id(cfg.id) or cfg.id in taken:
+        while (not _valid_tunnel_id(cfg.id) or cfg.id in self._by_id
+               or (self._retiring and any(p.config.id == cfg.id for p in self._retiring))):
             cfg.id = uuid.uuid4().hex[:10]
 
     def save(self) -> None:
@@ -615,13 +615,11 @@ class TunnelManager(GObject.Object):
 
     # ------------------------------------------------------------ CRUD
     def get(self, tunnel_id: str) -> Optional[TunnelProcess]:
-        return next((p for p in self.procs if p.config.id == tunnel_id), None)
+        return self._by_id.get(tunnel_id)
 
     def add(self, cfg: TunnelConfig) -> TunnelProcess:
         self._retiring = {p for p in self._retiring if p.is_active()}
-        taken = {p.config.id for p in self.procs}
-        taken.update(p.config.id for p in self._retiring)
-        proc = self._wrap(cfg, taken)
+        proc = self._wrap(cfg)
         self.save()
         self.emit("tunnels-changed")
         return proc
@@ -640,6 +638,7 @@ class TunnelManager(GObject.Object):
         if proc is None:
             return
         self.procs.remove(proc)
+        del self._by_id[tunnel_id]
         if proc.is_active():
             self._retiring.add(proc)
         proc.stop()

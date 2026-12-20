@@ -143,6 +143,20 @@ class TunnelTests(unittest.TestCase):
         for proc in manager.procs:
             self.assertIs(manager.get(proc.config.id), proc)
 
+    def test_reused_id_only_forwards_the_current_process(self):
+        old = self.proc()
+        tid = old.config.id
+        self.manager.remove(tid)
+        self.assertIsNone(self.manager.get(tid))
+        current = self.manager.add(TunnelConfig(id=tid))
+        self.manager.update(TunnelConfig(id=tid, name='edited'))
+        self.assertIs(self.manager.get(tid), current)
+        events = []
+        self.manager.connect('state-changed', lambda _, key, state: events.append((key, state)))
+        old._set_state(STATE_ERROR)
+        current._set_state(STATE_ERROR)
+        self.assertEqual(events, [(tid, STATE_ERROR)])
+
     def test_duplicate_running_tunnel_gets_a_free_port(self):
         proc = self.proc()
         proc.state = STATE_RUNNING
@@ -367,8 +381,7 @@ class TunnelTests(unittest.TestCase):
         proc = self.proc()
         old_id = proc.config.id
         proc.state = STATE_RUNNING
-        self.manager.procs.remove(proc)
-        self.manager._retiring.add(proc)
+        self.manager.remove(old_id)
         try:
             same_id_cfg = TunnelConfig(id=old_id, hostname='tcp.example.com', port=proc.config.port)
             self.assertIs(self.manager.port_conflict(same_id_cfg), proc)
