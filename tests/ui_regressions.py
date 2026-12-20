@@ -169,6 +169,17 @@ class UIRegressions(unittest.TestCase):
         MainWindow._rebuild_list(win)
         self.assertEqual([win.listbox.get_row_at_index(i).proc for i in range(3)], [c, a, b])
 
+    def test_save_reads_pending_port_text_without_focus_change(self):
+        parent = Gtk.Window()
+        self.addCleanup(parent.destroy)
+        saved = []
+        dialog = TunnelDialog(parent, TunnelConfig(hostname='x.example.com'), saved.append,
+                              is_new=True, focus_port=True)
+        self.addCleanup(dialog.destroy)
+        dialog.port_row.set_text('1234')
+        dialog._on_save_clicked()
+        self.assertEqual([cfg.port for cfg in saved], [1234])
+
     def test_editor_validation_is_transactional(self):
         parent = Gtk.Window()
         self.addCleanup(parent.destroy)

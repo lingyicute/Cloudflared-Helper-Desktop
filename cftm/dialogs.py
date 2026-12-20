@@ -225,6 +225,8 @@ class TunnelDialog(Adw.Window):
             self.host_row.grab_focus()
             return
         self.host_row.set_text(hostname)
+        # 未失焦就触发保存时，SpinRow 的数值可能还没跟上输入框里的文字。
+        self.port_row.update()
         port = int(self.port_row.get_value())
         if not 1 <= port <= 65535:
             self._toast("端口必须在 1 到 65535 之间")
