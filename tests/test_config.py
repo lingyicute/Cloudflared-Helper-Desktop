@@ -42,6 +42,23 @@ class ConfigTests(unittest.TestCase):
         backups = list(self.path.parent.glob('config.json.corrupt-*'))
         self.assertEqual([b.read_text() for b in backups], [raw])
 
+    def test_failed_backup_blocks_saves_until_reload(self):
+        raw = '{"active_version": "system"}'
+        self.path.write_text(raw)
+        with patch('cftm.config.open', side_effect=PermissionError('denied'), create=True), \
+                patch('cftm.config.os.replace', side_effect=OSError('busy')):
+            cfg = Config(self.path)
+        errors = []
+        cfg.on_save_error = errors.append
+        for _ in range(2):
+            self.assertFalse(cfg.save())
+            self.assertFalse(cfg.last_save_ok)
+            self.assertEqual(self.path.read_text(), raw)
+        self.assertEqual(len(errors), 2)
+        cfg.load()
+        self.assertEqual(cfg.get('active_version'), 'system')
+        self.assertTrue(cfg.save())
+
     def test_untraversable_config_dir_does_not_abort_startup(self):
         denied = PermissionError('denied')
         with patch('cftm.config.open', side_effect=denied, create=True), \

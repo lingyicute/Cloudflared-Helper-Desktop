@@ -104,6 +104,7 @@ class Config:
         self.load()
 
     def load(self) -> None:
+        self._backup_failed = False
         self.data = json.loads(json.dumps(DEFAULTS))
         try:
             # utf-8-sig：有些编辑器保存时会加 BOM，json 遇到 BOM 直接报错，
@@ -146,6 +147,7 @@ class Config:
             os.replace(self.path, backup)
             print(f"[config] 原配置已保留为 {backup}（{reason}）")
         except OSError as exc:
+            self._backup_failed = True
             print(f"[config] 无法保留原配置: {exc}")
 
     def _sync_parent_dir(self) -> None:
@@ -174,6 +176,9 @@ class Config:
         """原子写盘，返回是否成功；失败时通知 ``on_save_error``，不抛异常。"""
         tmp: Path | None = None
         try:
+            # 读取和改名都失败时，关窗自动保存也不能用默认值覆盖原件。
+            if self._backup_failed:
+                raise OSError("原配置未能备份")
             self.path.parent.mkdir(parents=True, exist_ok=True)
             # 同目录原子替换；独占创建随机临时文件，避免固定 .tmp 的符号链接和并发覆盖。
             # NamedTemporaryFile 默认权限 0600，额外参数可能含 Access 凭据，不应公开读取。
