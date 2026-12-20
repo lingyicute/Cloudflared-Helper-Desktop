@@ -195,7 +195,7 @@ class Config:
             self._sync_parent_dir()
             self.last_save_ok = True
             return True
-        except (OSError, UnicodeError, TypeError, ValueError) as exc:
+        except (OSError, TypeError, ValueError, RecursionError) as exc:
             print(f"[config] 保存配置失败: {exc}")
             self.last_save_ok = False
             if self.on_save_error is not None:

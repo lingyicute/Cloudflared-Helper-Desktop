@@ -174,6 +174,21 @@ class ConfigTests(unittest.TestCase):
         self.assertTrue(cfg.save())
         self.assertTrue(cfg.last_save_ok)
 
+    def test_failed_nested_save_reports_error_and_cleans_temp(self):
+        self.path.write_text('{}')
+        cfg = Config(self.path)
+        errors = []
+        cfg.on_save_error = errors.append
+        value = []
+        for _ in range(sys.getrecursionlimit()):
+            value = [value]
+        cfg.set('nested', value)
+        self.assertFalse(cfg.save())
+        self.assertFalse(cfg.last_save_ok)
+        self.assertEqual(len(errors), 1)
+        self.assertEqual(self.path.read_text(), '{}')
+        self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+
     def test_failed_encoding_preserves_original(self):
         self.path.write_text('{}')
         cfg = Config(self.path)
