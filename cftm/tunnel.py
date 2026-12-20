@@ -128,6 +128,12 @@ def listener_address(host: str, port: int) -> str:
     return f"{host}:{port}"
 
 
+def _valid_tunnel_id(value: object) -> bool:
+    # 菜单操作通过 GLib.Variant 字符串传递 ID；NUL 会截断，孤立代理码位无法编码。
+    return (isinstance(value, str) and bool(value.strip())
+            and not re.search(r"[\x00\ud800-\udfff]", value))
+
+
 @dataclass
 class TunnelConfig:
     id: str = field(default_factory=lambda: uuid.uuid4().hex[:10])
@@ -152,7 +158,7 @@ class TunnelConfig:
         # 手工编辑 / 从别处拷来的 config.json 里 id 可能缺失、为 null 或重复；
         # 非法 id 会让 UI 构造菜单时抛 TypeError（导致启动后没有窗口），
         # 重复 id 会让 get() 永远只命中第一条（编辑/删除作用到别的隧道）。
-        if not isinstance(cfg.id, str) or not cfg.id.strip():
+        if not _valid_tunnel_id(cfg.id):
             cfg.id = uuid.uuid4().hex[:10]
         else:
             cfg.id = cfg.id.strip()
@@ -600,7 +606,7 @@ class TunnelManager(GObject.Object):
         手工编辑（或从别处拷贝）config.json 时很容易出现 id 缺失 / 为 null / 两条重复，
         那会让 get() 永远只命中第一条——在 UI 上删除/编辑其中一行，实际操作的是另一条。
         """
-        while not isinstance(cfg.id, str) or not cfg.id.strip() or cfg.id in taken:
+        while not _valid_tunnel_id(cfg.id) or cfg.id in taken:
             cfg.id = uuid.uuid4().hex[:10]
 
     def save(self) -> None:

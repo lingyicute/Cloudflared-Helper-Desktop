@@ -120,6 +120,19 @@ class TunnelTests(unittest.TestCase):
                 self.assertIs(TunnelConfig.from_dict({'autostart': raw}).autostart, want)
         self.assertFalse(TunnelConfig().autostart)
 
+    def test_tunnel_ids_round_trip_through_gtk_action_targets(self):
+        config = self.manager.config
+        config.set('tunnels', [{'id': '原件'}, {'id': '原件\x00副本'}, {'id': '\ud800'}])
+        manager = TunnelManager(config)
+        added = manager.add(TunnelConfig(id='原件\x00新增'))
+        for proc in manager.procs:
+            target = GLib.Variant.new_string(proc.config.id).unpack()
+            self.assertIs(manager.get(target), proc)
+        manager.remove(GLib.Variant.new_string(added.config.id).unpack())
+        self.assertIs(manager.get('原件'), manager.procs[0])
+        self.assertIsNone(manager.get(added.config.id))
+        self.assertTrue(config.last_save_ok)
+
     def test_bulk_load_retries_collisions_and_keeps_order(self):
         data = {'tunnels': [{'id': 'first'}, {'id': 'first'}, {'id': 'second'}]}
         with patch('cftm.tunnel.uuid.uuid4', side_effect=[
