@@ -204,6 +204,16 @@ class TunnelTests(unittest.TestCase):
         self.assertTrue(any('bad\ufffd' in line for line in proc.log_lines()))
         self.assertTrue(any('last error' in line for line in proc.log_lines()))
 
+    def test_nul_does_not_truncate_live_or_saved_logs(self):
+        proc = self.proc()
+        live = []
+        proc.connect('log-line', lambda _proc, line: live.append(line))
+        proc._line_buffer.extend(b'ERR before\x00after')
+        proc._flush_log_line()
+        self.assertEqual(live, proc.log_lines())
+        self.assertTrue(live[0].endswith('ERR before\ufffdafter'))
+        self.assertEqual(proc.last_error, 'ERR before\ufffdafter')
+
     def test_stale_promotion_does_not_change_new_process(self):
         proc = self.proc()
         old, new = object(), object()

@@ -427,6 +427,8 @@ class TunnelProcess(GObject.Object):
 
     def _flush_log_line(self) -> None:
         text = self._line_buffer.decode("utf-8", errors="replace").rstrip("\r")
+        # GObject 字符串遇到 NUL 就结束，实时日志、历史和错误提示须保留后半行。
+        text = text.replace("\x00", "\ufffd")
         if self._line_truncated:
             text += " … [日志行过长，已截断]"
         self._line_buffer.clear()
