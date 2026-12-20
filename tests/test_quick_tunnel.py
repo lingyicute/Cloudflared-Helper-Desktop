@@ -22,6 +22,7 @@ from cftm.quick_tunnel import (  # noqa: E402
 
 # (剪贴板内容, 应当识别出的主机名)
 SHOULD_MATCH = [
+    ("HTTPS://X.TRYCLOUDFLARE.COM/路径", "x.trycloudflare.com"),
     ("foo-bar.trycloudflare.com", "foo-bar.trycloudflare.com"),
     ("  https://Foo-Bar.trycloudflare.com  ", "foo-bar.trycloudflare.com"),
     ("https://x.trycloudflare.com/", "x.trycloudflare.com"),
@@ -47,6 +48,9 @@ SHOULD_MATCH = [
 
 # 这些一律不该弹窗
 SHOULD_REJECT = [
+    "https://\u212a.trycloudflare.com",  # K 转小写后会变成 ASCII 的 k
+    "http\u017f://x.trycloudflare.com",
+    "https://x.trycloudflare.com/路径\u3000说明",
     None,
     "",
     "   ",
