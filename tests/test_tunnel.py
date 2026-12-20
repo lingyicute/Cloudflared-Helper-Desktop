@@ -120,6 +120,16 @@ class TunnelTests(unittest.TestCase):
                 self.assertIs(TunnelConfig.from_dict({'autostart': raw}).autostart, want)
         self.assertFalse(TunnelConfig().autostart)
 
+    def test_bulk_load_retries_collisions_and_keeps_order(self):
+        data = {'tunnels': [{'id': 'first'}, {'id': 'first'}, {'id': 'second'}]}
+        with patch('cftm.tunnel.uuid.uuid4', side_effect=[
+            Mock(hex='first'), Mock(hex='second'), Mock(hex='third'),
+        ]):
+            manager = TunnelManager(data)
+        self.assertEqual([p.config.id for p in manager.procs], ['first', 'second', 'third'])
+        for proc in manager.procs:
+            self.assertIs(manager.get(proc.config.id), proc)
+
     def test_duplicate_running_tunnel_gets_a_free_port(self):
         proc = self.proc()
         proc.state = STATE_RUNNING

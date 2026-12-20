@@ -570,13 +570,16 @@ class TunnelManager(GObject.Object):
         # 否则遍历 dict 的 key（字符串）会让 from_dict 崩溃、应用无窗口。
         if not isinstance(raw_tunnels, list):
             raw_tunnels = []
+        # 批量加载时增量记录已用 ID，避免每读一条都重新扫描之前的隧道。
+        taken: set[str] = set()
         for item in raw_tunnels:
             if not isinstance(item, dict):
                 continue
-            self._wrap(TunnelConfig.from_dict(item))
+            self._wrap(TunnelConfig.from_dict(item), taken)
 
-    def _wrap(self, cfg: TunnelConfig) -> TunnelProcess:
-        self._ensure_unique_id(cfg)
+    def _wrap(self, cfg: TunnelConfig, taken: set[str]) -> TunnelProcess:
+        self._ensure_unique_id(cfg, taken)
+        taken.add(cfg.id)
         proc = TunnelProcess(cfg)
         proc.connect("state-changed", self._on_process_state)
         self.procs.append(proc)
@@ -590,17 +593,15 @@ class TunnelManager(GObject.Object):
         if proc in self.procs:
             self.emit("state-changed", proc.config.id, state)
 
-    def _ensure_unique_id(self, cfg: TunnelConfig) -> TunnelConfig:
+    @staticmethod
+    def _ensure_unique_id(cfg: TunnelConfig, taken: set[str]) -> None:
         """保证 id 是非空且唯一的字符串。
 
         手工编辑（或从别处拷贝）config.json 时很容易出现 id 缺失 / 为 null / 两条重复，
         那会让 get() 永远只命中第一条——在 UI 上删除/编辑其中一行，实际操作的是另一条。
         """
-        self._retiring = {p for p in self._retiring if p.is_active()}
-        taken = {p.config.id for p in [*self.procs, *self._retiring]}
-        if not isinstance(cfg.id, str) or not cfg.id.strip() or cfg.id in taken:
+        while not isinstance(cfg.id, str) or not cfg.id.strip() or cfg.id in taken:
             cfg.id = uuid.uuid4().hex[:10]
-        return cfg
 
     def save(self) -> None:
         self.config.set("tunnels", [p.config.to_dict() for p in self.procs])
@@ -611,7 +612,10 @@ class TunnelManager(GObject.Object):
         return next((p for p in self.procs if p.config.id == tunnel_id), None)
 
     def add(self, cfg: TunnelConfig) -> TunnelProcess:
-        proc = self._wrap(cfg)
+        self._retiring = {p for p in self._retiring if p.is_active()}
+        taken = {p.config.id for p in self.procs}
+        taken.update(p.config.id for p in self._retiring)
+        proc = self._wrap(cfg, taken)
         self.save()
         self.emit("tunnels-changed")
         return proc
