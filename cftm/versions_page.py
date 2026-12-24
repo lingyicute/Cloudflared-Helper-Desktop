@@ -340,6 +340,11 @@ class VersionsPage(Adw.PreferencesPage):
         except Exception:
             pass
         if error or not releases:
+            self._install_after_fetch = False
+            # 版本行是查看下载进度和取消的唯一入口，下载中不能换成错误占位。
+            if any(map(self.bm.is_downloading, self._release_rows)):
+                self.win.toast("获取 GitHub 版本列表失败")
+                return
             self._releases.clear()
             self.latest_tag = None
             try:
@@ -348,7 +353,6 @@ class VersionsPage(Adw.PreferencesPage):
                 self.win.toast("获取 GitHub 版本列表失败")
             except Exception:
                 pass
-            self._install_after_fetch = False
             return
         self._clear_release_widgets()
         self._releases = {r["tag"]: r for r in releases}

@@ -296,6 +296,18 @@ class UIRegressions(unittest.TestCase):
             page.win.toast.assert_called_once()
             self.assertIn('no handler', page.win.toast.call_args[0][0])
 
+    def test_failed_refresh_keeps_the_row_of_a_running_download(self):
+        page = VersionsPage(self.win)
+        release = {'tag': '2026.1.0', 'published': '', 'prerelease': False, 'has_asset': True}
+        with patch.object(page.bm, 'is_downloading', return_value=True):
+            page._on_releases([release], None)
+            row = page._release_rows['2026.1.0']
+            page._on_releases(None, 'rate limit exceeded')
+            self.assertIs(page._release_rows.get('2026.1.0'), row)
+            self.assertEqual(row.stack.get_visible_child_name(), 'progress')
+        page._on_releases(None, 'rate limit exceeded')
+        self.assertFalse(page._release_rows)
+
     def test_version_delete_reports_failure_honestly(self):
         page = Mock()
         page.config = self.win.config
