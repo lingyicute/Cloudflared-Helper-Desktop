@@ -17,6 +17,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, GObject  # noqa: E402
 
 from .config import strict_bool  # noqa: E402
+from .desktop_integration import host_env_changes  # noqa: E402
 
 STATE_STOPPED = "stopped"
 STATE_STARTING = "starting"
@@ -350,6 +351,11 @@ class TunnelProcess(GObject.Object):
             launcher = Gio.SubprocessLauncher.new(
                 Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE
             )
+            for key, value in host_env_changes().items():
+                if value is None:
+                    launcher.unsetenv(key)
+                else:
+                    launcher.setenv(key, value, True)
             proc = launcher.spawnv(argv)
         except GLib.Error as exc:
             self.last_error = exc.message

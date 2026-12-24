@@ -1,10 +1,12 @@
 """Desktop entry Exec quoting and installation regressions; no display required."""
+import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from cftm.desktop_integration import DESKTOP_FILE_NAME, GENERATED_MARK, _quote_exec_arg, install_desktop_file, install_icon, system_desktop_file_exists
+from cftm.desktop_integration import DESKTOP_FILE_NAME, GENERATED_MARK, _quote_exec_arg, host_env_changes, install_desktop_file, install_icon, system_desktop_file_exists
 
 
 _VALUE_ESCAPES = {"s": " ", "n": "\n", "t": "\t", "r": "\r", "\\": "\\"}
@@ -99,6 +101,26 @@ class QuoteExecArgTests(unittest.TestCase):
             self.assertTrue(command.endswith(" -m cftm"))
         own = Path(di.__file__).resolve().parent.parent / "main.py"
         self.assertIn(di._quote_exec_arg(str(own)), di.launch_command())
+
+
+class HostEnvTests(unittest.TestCase):
+    def test_source_run_keeps_the_environment(self):
+        with patch.object(sys, "frozen", False, create=True):
+            self.assertEqual(host_env_changes(), {})
+
+    def test_portable_bundle_paths_are_not_passed_on(self):
+        env = {"LD_LIBRARY_PATH": "/bundle", "LD_LIBRARY_PATH_ORIG": "/host/lib",
+               "XDG_DATA_DIRS": "/bundle/share:/usr/share"}
+        with patch.object(sys, "frozen", True, create=True), \
+                patch.object(sys, "_MEIPASS", "/bundle", create=True), \
+                patch.dict(os.environ, env, clear=True):
+            changes = host_env_changes()
+            del os.environ["LD_LIBRARY_PATH_ORIG"]
+            without_original = host_env_changes()
+        self.assertEqual(changes["LD_LIBRARY_PATH"], "/host/lib")
+        self.assertEqual(changes["XDG_DATA_DIRS"], "/usr/share")
+        self.assertIsNone(changes["GIO_MODULE_DIR"])
+        self.assertIsNone(without_original["LD_LIBRARY_PATH"])
 
 
 if __name__ == "__main__":

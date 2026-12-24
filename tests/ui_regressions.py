@@ -286,7 +286,8 @@ class UIRegressions(unittest.TestCase):
         page = Mock()
         page.bm = self.win.bm
         with patch.object(Gio.AppInfo, 'launch_default_for_uri', side_effect=GLib.Error('no handler')), \
-                patch.object(Gio.Subprocess, 'new') as spawn:
+                patch.object(Gio.SubprocessLauncher, 'new') as launcher:
+            spawn = launcher.return_value.spawnv
             VersionsPage._open_dir(page)
             spawn.assert_called_once()
             page.win.toast.assert_not_called()

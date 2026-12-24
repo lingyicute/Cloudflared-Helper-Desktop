@@ -10,6 +10,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from .binary_manager import BinaryManager, format_eta, format_size, format_speed, version_key  # noqa: E402
+from .desktop_integration import host_env_changes  # noqa: E402
 
 
 class ReleaseRow(Adw.ActionRow):
@@ -279,15 +280,25 @@ class VersionsPage(Adw.PreferencesPage):
         except OSError:
             pass
         uri = Gio.File.new_for_path(str(self.bm.versions_dir)).get_uri()
+        env = host_env_changes()
+        context = Gio.AppLaunchContext()
+        launcher = Gio.SubprocessLauncher.new(Gio.SubprocessFlags.NONE)
+        for key, value in env.items():
+            if value is None:
+                context.unsetenv(key)
+                launcher.unsetenv(key)
+            else:
+                context.setenv(key, value)
+                launcher.setenv(key, value, True)
         try:
-            Gio.AppInfo.launch_default_for_uri(uri, None)
+            Gio.AppInfo.launch_default_for_uri(uri, context)
             return
         except GLib.Error as exc:
             error = exc.message
         # 兜底：再试 xdg-open，它也起不来才提示失败；以前先弹“无法打开目录”再兜底，
         # 目录明明被 xdg-open 打开了，界面上却挂着一条错误。Gio.Subprocess 会自动回收子进程。
         try:
-            Gio.Subprocess.new(["xdg-open", str(self.bm.versions_dir)], Gio.SubprocessFlags.NONE)
+            launcher.spawnv(["xdg-open", str(self.bm.versions_dir)])
         except GLib.Error:
             self.win.toast(f"无法打开目录: {error}")
 

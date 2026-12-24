@@ -25,6 +25,30 @@ DESKTOP_FILE_NAME = f"{APP_ID}.desktop"
 GENERATED_MARK = "X-CFTM-Generated=true"
 
 
+_BUNDLE_ENV_KEYS = (
+    "GI_TYPELIB_PATH", "GIO_MODULE_DIR", "GDK_PIXBUF_MODULE_FILE",
+    "GTK_DATA_PREFIX", "GTK_EXE_PREFIX", "GTK_PATH",
+    "PANGO_LIBDIR", "PANGO_SYSCONFDIR",
+)
+
+
+def host_env_changes() -> dict[str, str | None]:
+    """启动外部程序前要改回的环境变量，值为 None 表示删除。
+
+    PyInstaller 把库和 GTK 模块的查找路径指向便携包内部；cloudflared 唤起的浏览器、
+    文件管理器若继承它们，会加载到包里的旧库而打不开。
+    """
+    if not getattr(sys, "frozen", False):
+        return {}
+    changes: dict[str, str | None] = dict.fromkeys(_BUNDLE_ENV_KEYS)
+    changes["LD_LIBRARY_PATH"] = os.environ.get("LD_LIBRARY_PATH_ORIG")
+    changes["LD_LIBRARY_PATH_ORIG"] = None
+    bundled = os.path.join(sys._MEIPASS, "share")
+    dirs = os.environ.get("XDG_DATA_DIRS", "").split(os.pathsep)
+    changes["XDG_DATA_DIRS"] = os.pathsep.join(d for d in dirs if d and d != bundled) or None
+    return changes
+
+
 def _xdg_data_home() -> Path:
     value = (os.environ.get("XDG_DATA_HOME") or "").strip()
     path = Path(value) if value else None
