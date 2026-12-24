@@ -533,7 +533,8 @@ class BinaryManager:
             except DownloadCancelled:
                 error = "已取消"
             except Exception as exc:  # noqa: BLE001
-                error = str(exc) or exc.__class__.__name__
+                # 连接停滞时点了取消，要到读取超时抛异常才轮到这里。
+                error = "已取消" if cancelled.is_set() else str(exc) or exc.__class__.__name__
             finally:
                 # 只注销一次；通知后再 pop 会误删 done_cb 中发起的同版本重试。
                 finish(error)

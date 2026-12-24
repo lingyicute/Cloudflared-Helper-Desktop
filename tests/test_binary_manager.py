@@ -105,6 +105,13 @@ class BinaryTests(unittest.TestCase):
         self.assertEqual(error, '已取消')
         self.assertEqual(final.read_bytes(), b'old')
 
+    def test_cancel_during_stalled_read_is_reported_as_cancelled(self):
+        def time_out():
+            self.bm.cancel(self.tag)
+            raise TimeoutError('timed out')
+
+        self.assertEqual(self.download(Response(b'new', on_eof=time_out)), '已取消')
+
     def test_chmod_failure_preserves_old(self):
         final = self.install_old()
         with patch.object(Path, 'chmod', side_effect=OSError('permission denied')):
