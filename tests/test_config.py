@@ -114,6 +114,17 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(victim.read_text(), 'keep me')
         self.assertEqual(json.loads(self.path.read_text()), cfg.data)
 
+    def test_save_writes_through_a_symlinked_config(self):
+        target = Path(self.tmp.name) / 'dotfiles' / 'config.json'
+        target.parent.mkdir()
+        target.write_text('{}', encoding='utf-8')
+        self.path.symlink_to(target)
+        config = Config(self.path)
+        config.set('active_version', 'system')
+        self.assertTrue(config.save())
+        self.assertTrue(self.path.is_symlink())
+        self.assertEqual(json.loads(target.read_text(encoding='utf-8'))['active_version'], 'system')
+
     def test_save_is_private(self):
         Config(self.path).save()
         self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)

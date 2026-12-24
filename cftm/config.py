@@ -165,7 +165,7 @@ class Config:
             return
         dir_fd: Optional[int] = None
         try:
-            dir_fd = os.open(self.path.parent, os.O_RDONLY)
+            dir_fd = os.open(Path(os.path.realpath(self.path)).parent, os.O_RDONLY)
             os.fsync(dir_fd)
         except OSError:
             pass
@@ -183,18 +183,20 @@ class Config:
             # 读取和改名都失败时，关窗自动保存也不能用默认值覆盖原件。
             if self._backup_failed:
                 raise OSError("原配置未能备份")
-            self.path.parent.mkdir(parents=True, exist_ok=True)
+            # config.json 可能是指向 dotfiles 仓库的符号链接：替换链接目标而不是链接本身。
+            target = Path(os.path.realpath(self.path))
+            target.parent.mkdir(parents=True, exist_ok=True)
             # 同目录原子替换；独占创建随机临时文件，避免固定 .tmp 的符号链接和并发覆盖。
             # NamedTemporaryFile 默认权限 0600，额外参数可能含 Access 凭据，不应公开读取。
             with tempfile.NamedTemporaryFile(
-                mode="w", encoding="utf-8", dir=self.path.parent,
+                mode="w", encoding="utf-8", dir=target.parent,
                 prefix=f".{self.path.name}.", suffix=".tmp", delete=False,
             ) as fh:
                 tmp = Path(fh.name)
                 json.dump(self.data, fh, ensure_ascii=False, indent=2)
                 fh.flush()
                 os.fsync(fh.fileno())
-            tmp.replace(self.path)
+            tmp.replace(target)
             self._sync_parent_dir()
             self.last_save_ok = True
             return True
